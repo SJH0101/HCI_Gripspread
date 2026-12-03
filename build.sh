@@ -12,6 +12,8 @@ cp src/analysis.html dist/gripspread_analysis.html
 cp src/index.html dist/index.html
 cp src/admin.html dist/gripspread_admin.html
 cp src/docs.html dist/gripspread_docs.html
+# public page for the poster QR code: paper and demo video
+rm -rf dist/paper && cp -r src/paper dist/paper
 python3 src/inject_server.py dist/gripspread_experiment.html dist/gripspread_tuning.html dist/gripspread_imu_calib.html dist/gripspread_analysis.html dist/gripspread_admin.html dist/gripspread_docs.html
 # demo data for the analysis page's "데모" button (invented participants, fixed seed)
 rm -rf dist/demo && python3 analysis/make_fake_data.py dist/demo 12 >/dev/null && python3 -c "import os,json; json.dump(sorted(x for x in os.listdir('dist/demo') if x.endswith('.zip')), open('dist/demo/index.json','w'))"
