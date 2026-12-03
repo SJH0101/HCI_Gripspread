@@ -616,7 +616,7 @@ velocity   v ← v + (u − v) · (1 − exp(−Δt / τ))     first-order low-p
 2. 이후 `main`에 push하면 자동으로 다시 배포된다. 코드를 고치면 `bash build.sh`로 `dist/`를 다시 만들어 같이 커밋할 것.
 3. HTTPS라 카메라·Web Bluetooth가 그대로 된다. 폰에서도 분석 페이지 클라우드 불러오기가 된다(file://에서 막히던 문제 없음).
 4. Supabase 연결은 서버가 한다(위 **클라우드 자동 저장** 설정 3번의 환경 변수). 페이지에서 넣을 키는 없다.
-5. `/paper/`는 포스터 QR이 가리키는 공개 페이지다(`src/paper/index.html`). 논문은 `src/paper/gripspread.pdf`, 영상은 `src/paper/gripspread.mp4`로 넣고 `bash build.sh` 후 커밋하면 페이지에 뜬다. 영상을 유튜브에 올렸으면 파일 대신 `index.html`의 `YOUTUBE_ID`에 영상 id를 적는다. 파일이 없으면 자리 안내 문구만 보인다.
+5. `/paper/`는 포스터 QR이 가리키는 공개 페이지다(`src/paper/index.html`). 논문은 `src/paper/gripspread.pdf`, 영상은 `src/paper/gripspread.mp4`로 넣고 `bash build.sh` 후 커밋하면 페이지에 뜬다. 영상을 유튜브에 올렸으면 파일 대신 `index.html`의 `YOUTUBE_ID`에 영상 id를 적는다. 파일이 없으면 자리 안내 문구만 보인다. 논문은 페이지 안에서 PDF.js(`pdf.min.js`, `pdf.worker.min.js`, 3.11.174)로 그려서 ＋/− 버튼과 두 손가락 벌리기로 확대·축소한다.
 
 
 **표준편차.** 평균을 보고할 때는 항상 표준편차를 같이 쓴다. 분석 페이지의 핵심 결과 문장은 모든 평균을 `평균 (SD 표준편차)`로 쓰고, 조건 표는 `평균 ± SD`, 컵별 기법 차이 표에는 차의 SD 열, TLX·ISO 표에는 중앙값 옆에 평균 (SD) 열이 있다. 그림의 오차 막대는 기본이 **±1 SD**(Lecture 13 예시와 같음)이고, 페이지 위 "오차 막대"에서 피험자 내 95% 신뢰구간으로 바꿀 수 있다. 그림 설명에 어느 쪽인지 꼭 적는다.
