@@ -19,7 +19,7 @@
   h2 span { color:var(--acc); margin-right:8px; }
   .frame { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#f6f8f6; }
   #pages { overflow:auto; max-height:82vh; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; padding:10px; }
-  #pages canvas { display:block; margin:0 auto 10px; background:#fff; box-shadow:0 0 0 1px var(--line); }
+  #pages img { display:block; margin:0 auto 10px; background:#fff; box-shadow:0 0 0 1px var(--line); }
   .bar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); background:#fff; }
   .bar button { width:40px; height:40px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--fg); font-size:22px; line-height:1; cursor:pointer; }
   .bar button:disabled { opacity:.35; cursor:default; }
@@ -41,7 +41,7 @@
     .who { margin-bottom:24px; }
     h2 { font-size:20px; margin:32px 0 10px; }
     #pages { max-height:75vh; padding:6px; }
-    #pages canvas { margin-bottom:6px; }
+    #pages img { margin-bottom:6px; }
     .bar { padding:6px 8px; }
     .bar button { width:44px; height:44px; }
     a.try { padding:14px 16px; }
@@ -79,7 +79,6 @@
   <a class="try" href="/gripspread_core.html"><b>GripSpread demo</b><span>Read a document and scroll by spreading two fingers</span></a>
   <a class="try" href="/gripspread_handtest.html"><b>Hand tracking test</b><span>See the finger spread angle live, also works on a phone</span></a>
 </main>
-<script src="pdf.min.js"></script>
 <script>
 // Put the files next to this page, or set a YouTube id.
 const PAPER_FILE = 'gripspread.pdf';
@@ -89,27 +88,19 @@ const YOUTUBE_ID = '';
 const $ = id => document.getElementById(id);
 const exists = async url => { try { const r = await fetch(url, { method: 'HEAD' }); return r.ok && !(r.headers.get('content-type') || '').includes('text/html'); } catch { return false; } };
 
-// Paper viewer: every page drawn on a canvas, with zoom buttons and two-finger pinch.
-async function showPaper(url) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
-  const doc = await pdfjsLib.getDocument(url).promise;
-  const box = $('pages'), MIN = 1, MAX = 4;
-  const pages = [];
-  for (let i = 1; i <= doc.numPages; i++) { const c = document.createElement('canvas'); box.appendChild(c); pages.push([await doc.getPage(i), c]); }
-  let zoom = 1, run = 0;
-  const fit = () => Math.max(box.clientWidth - 20, 280);
-  const layout = () => { for (const [pg, c] of pages) { const v = pg.getViewport({ scale: 1 }); c.style.width = fit() * zoom + 'px'; c.style.height = fit() * zoom * v.height / v.width + 'px'; }
+// Paper viewer: pre-rendered page images (page1.webp ...), with zoom buttons, ctrl-wheel and two-finger pinch.
+const PAGE_COUNT = 5;
+function showPaper() {
+  const box = $('pages'), MIN = 1, MAX = 4; let zoom = 1;
+  const imgs = [];
+  for (let i = 1; i <= PAGE_COUNT; i++) { const im = new Image(); im.src = 'page' + i + '.webp'; im.alt = 'Page ' + i; im.loading = i > 1 ? 'lazy' : 'eager'; im.decoding = 'async'; box.appendChild(im); imgs.push(im); }
+  const fit = () => Math.max(box.clientWidth - 20, 260);
+  const layout = () => { for (const im of imgs) im.style.width = fit() * zoom + 'px';
     $('zoom-val').textContent = Math.round(zoom * 100) + '%'; $('zoom-out').disabled = zoom <= MIN; $('zoom-in').disabled = zoom >= MAX; };
-  const draw = async () => { const id = ++run, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    for (const [pg, c] of pages) { if (id !== run) return; const base = pg.getViewport({ scale: 1 });
-      const px = Math.min(fit() * zoom * dpr, 2400), v = pg.getViewport({ scale: px / base.width });
-      try { const off = document.createElement('canvas'); off.width = Math.round(v.width); off.height = Math.round(v.height);
-      await pg.render({ canvasContext: off.getContext('2d'), viewport: v }).promise; if (id !== run) return;
-      c.width = off.width; c.height = off.height; c.getContext('2d').drawImage(off, 0, 0); off.width = off.height = 0; } catch (e) { console.warn('page render failed', e); } } };
-  let timer; const setZoom = (z, cx, cy) => { z = Math.min(MAX, Math.max(MIN, z)); if (z === zoom) return;
+  const setZoom = (z, cx, cy) => { z = Math.min(MAX, Math.max(MIN, z)); if (z === zoom) return;
     const r = box.getBoundingClientRect(), ox = cx == null ? box.clientWidth / 2 : cx - r.left, oy = cy == null ? box.clientHeight / 2 : cy - r.top;
     const k = z / zoom, sx = (box.scrollLeft + ox) * k - ox, sy = (box.scrollTop + oy) * k - oy;
-    zoom = z; layout(); box.scrollLeft = sx; box.scrollTop = sy; clearTimeout(timer); timer = setTimeout(draw, 180); };
+    zoom = z; layout(); box.scrollLeft = sx; box.scrollTop = sy; };
   $('zoom-in').onclick = () => setZoom(zoom + 0.5); $('zoom-out').onclick = () => setZoom(zoom - 0.5);
   let pinch = null; const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   box.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = { d: dist(e.touches), z: zoom }; }, { passive: true });
@@ -117,15 +108,14 @@ async function showPaper(url) {
     setZoom(pinch.z * dist(e.touches) / pinch.d, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); } }, { passive: false });
   box.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
   box.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY); } }, { passive: false });
-  window.addEventListener('resize', () => { layout(); clearTimeout(timer); timer = setTimeout(draw, 180); });
-  layout(); await draw();
+  window.addEventListener('resize', layout);
+  layout();
 }
 
 (async () => {
   if (await exists(PAPER_FILE)) {
     $('pdf-link').href = PAPER_FILE; $('pdf-bar').hidden = false; $('pages').hidden = false; $('pdf-empty').hidden = true;
-    showPaper(PAPER_FILE).catch(e => { console.warn(e); $('pages').hidden = true; $('zoom-out').disabled = $('zoom-in').disabled = true;
-      $('pdf-empty').innerHTML = 'The paper could not be shown here.<br><a class="btn" href="' + PAPER_FILE + '">Open the PDF</a>'; $('pdf-empty').hidden = false; });
+    showPaper();
   }
   if (YOUTUBE_ID) {
     $('yt').src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(YOUTUBE_ID); $('yt').hidden = false; $('vid-empty').hidden = true;
