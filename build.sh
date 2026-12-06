@@ -10,6 +10,7 @@ python3 src/build_experiment.py src/handtest_template.html src/engine.js dist/gr
 cp src/imu_calib.html dist/gripspread_imu_calib.html
 cp src/analysis.html dist/gripspread_analysis.html
 cp src/index.html dist/index.html
+cp src/lab.html dist/lab.html
 cp src/admin.html dist/gripspread_admin.html
 cp src/docs.html dist/gripspread_docs.html
 # public page for the poster QR code: paper and demo video

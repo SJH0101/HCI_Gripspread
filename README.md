@@ -610,7 +610,7 @@ velocity   v ← v + (u − v) · (1 − exp(−Δt / τ))     first-order low-p
 
 ## 사이트로 열기 (Vercel)
 
-`dist/`를 그대로 정적 사이트로 올린다(`vercel.json`, 빌드 없음). `dist/index.html`이 다섯 페이지로 가는 첫 화면이다.
+`dist/`를 그대로 정적 사이트로 올린다(`vercel.json`, 빌드 없음). `dist/index.html`은 공개 페이지 `/paper/`로 넘기고, 연구자용 첫 화면은 `dist/lab.html`이다. 데이터는 모든 API가 연구자 비밀번호를 요구한다.
 
 1. vercel.com → Add New → Project → GitHub의 `SJH0101/HCI_Gripspread` Import → Environment Variables에 위의 세 값 넣기 → Deploy (나머지 설정은 `vercel.json`이 정함).
 2. 이후 `main`에 push하면 자동으로 다시 배포된다. 코드를 고치면 `bash build.sh`로 `dist/`를 다시 만들어 같이 커밋할 것.
