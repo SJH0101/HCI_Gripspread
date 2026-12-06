@@ -35,6 +35,17 @@
   a.try:hover { border-color:#17823A; }
   a.try b { display:block; font-size:17px; color:#17823A; }
   a.try span { color:#555B61; font-size:14px; }
+  @media (max-width:600px) {
+    body { font-size:16px; }
+    main { padding:24px 14px 48px; }
+    .who { margin-bottom:24px; }
+    h2 { font-size:20px; margin:32px 0 10px; }
+    #pages { max-height:75vh; padding:6px; }
+    #pages canvas { margin-bottom:6px; }
+    .bar { padding:6px 8px; }
+    .bar button { width:44px; height:44px; }
+    a.try { padding:14px 16px; }
+  }
 </style>
 </head>
 <body>
@@ -86,15 +97,15 @@ async function showPaper(url) {
   const pages = [];
   for (let i = 1; i <= doc.numPages; i++) { const c = document.createElement('canvas'); box.appendChild(c); pages.push([await doc.getPage(i), c]); }
   let zoom = 1, run = 0;
-  const fit = () => box.clientWidth - 20;
+  const fit = () => Math.max(box.clientWidth - 20, 280);
   const layout = () => { for (const [pg, c] of pages) { const v = pg.getViewport({ scale: 1 }); c.style.width = fit() * zoom + 'px'; c.style.height = fit() * zoom * v.height / v.width + 'px'; }
     $('zoom-val').textContent = Math.round(zoom * 100) + '%'; $('zoom-out').disabled = zoom <= MIN; $('zoom-in').disabled = zoom >= MAX; };
-  const draw = async () => { const id = ++run, dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const draw = async () => { const id = ++run, dpr = Math.min(window.devicePixelRatio || 1, 2);
     for (const [pg, c] of pages) { if (id !== run) return; const base = pg.getViewport({ scale: 1 });
-      const px = Math.min(fit() * zoom * dpr, 4096), v = pg.getViewport({ scale: px / base.width });
-      const off = document.createElement('canvas'); off.width = Math.round(v.width); off.height = Math.round(v.height);
+      const px = Math.min(fit() * zoom * dpr, 2400), v = pg.getViewport({ scale: px / base.width });
+      try { const off = document.createElement('canvas'); off.width = Math.round(v.width); off.height = Math.round(v.height);
       await pg.render({ canvasContext: off.getContext('2d'), viewport: v }).promise; if (id !== run) return;
-      c.width = off.width; c.height = off.height; c.getContext('2d').drawImage(off, 0, 0); } };
+      c.width = off.width; c.height = off.height; c.getContext('2d').drawImage(off, 0, 0); off.width = off.height = 0; } catch (e) { console.warn('page render failed', e); } } };
   let timer; const setZoom = (z, cx, cy) => { z = Math.min(MAX, Math.max(MIN, z)); if (z === zoom) return;
     const r = box.getBoundingClientRect(), ox = cx == null ? box.clientWidth / 2 : cx - r.left, oy = cy == null ? box.clientHeight / 2 : cy - r.top;
     const k = z / zoom, sx = (box.scrollLeft + ox) * k - ox, sy = (box.scrollTop + oy) * k - oy;
@@ -113,7 +124,8 @@ async function showPaper(url) {
 (async () => {
   if (await exists(PAPER_FILE)) {
     $('pdf-link').href = PAPER_FILE; $('pdf-bar').hidden = false; $('pages').hidden = false; $('pdf-empty').hidden = true;
-    showPaper(PAPER_FILE).catch(() => { $('pages').hidden = true; $('zoom-out').disabled = $('zoom-in').disabled = true; });
+    showPaper(PAPER_FILE).catch(e => { console.warn(e); $('pages').hidden = true; $('zoom-out').disabled = $('zoom-in').disabled = true;
+      $('pdf-empty').innerHTML = 'The paper could not be shown here.<br><a class="btn" href="' + PAPER_FILE + '">Open the PDF</a>'; $('pdf-empty').hidden = false; });
   }
   if (YOUTUBE_ID) {
     $('yt').src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(YOUTUBE_ID); $('yt').hidden = false; $('vid-empty').hidden = true;
