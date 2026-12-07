@@ -203,18 +203,21 @@ const GripEngine = (() => {
   E._tick = (now) => { E.velocity = computeVelocity(now); }; // for offline simulation/tests
 
   // ---------- per-frame update ----------
-  let landmarker = null, video = null, lastVideoTime = -1, fpsCount = 0, fpsT = 0;
+  let landmarker = null, video = null, lastVideoTime = -1, fpsCount = 0, fpsT = 0, toCPU = null, cpuTried = false;
   E.ready = () => !!landmarker;
   E.init = async (HandLandmarker, FilesetResolver, videoEl) => {
     video = videoEl;
-    const stream = await navigator.mediaDevices.getUserMedia({video:{width:640, height:480, frameRate:{ideal:60}}, audio:false});
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:60}}, audio:false});
     video.srcObject = stream; await video.play();
     try{ const tr = stream.getVideoTracks()[0], st = tr.getSettings(); E.camera = { label:tr.label, width:st.width, height:st.height, frameRate:st.frameRate }; }catch(e){ E.camera = null; }
     const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
     const opts = d => ({ baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate:d },
       runningMode:"VIDEO", numHands:1, minHandDetectionConfidence:0.4, minHandPresenceConfidence:0.3, minTrackingConfidence:0.3 });
-    try{ landmarker = await HandLandmarker.createFromOptions(fileset, opts("GPU")); }
-    catch(e){ landmarker = await HandLandmarker.createFromOptions(fileset, opts("CPU")); }
+    // iPhone/iPad Safari: the GPU path often loads but fails while detecting, so start on CPU there
+    const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if(!IOS){ try{ landmarker = await HandLandmarker.createFromOptions(fileset, opts("GPU")); }catch(e){ landmarker = null; } }
+    if(!landmarker) landmarker = await HandLandmarker.createFromOptions(fileset, opts("CPU"));
+    toCPU = async () => { landmarker = null; landmarker = await HandLandmarker.createFromOptions(fileset, opts("CPU")); };
     status();
   };
   // Returns true when a new camera frame was processed.
@@ -222,7 +225,7 @@ const GripEngine = (() => {
     if(now - fpsT > 1000){ E.fps = fpsCount; fpsCount = 0; fpsT = now; }
     if(!landmarker || video.readyState < 2 || video.currentTime === lastVideoTime){ E.velocity = computeVelocity(now); return false; }
     lastVideoTime = video.currentTime; fpsCount++;
-    const res = landmarker.detectForVideo(video, now);
+    let res; try{ res = landmarker.detectForVideo(video, now); }catch(e){ if(toCPU && !cpuTried){ cpuTried = true; toCPU(); } return false; }
     const lm = res.landmarks && res.landmarks[0], world = res.worldLandmarks && res.worldLandmarks[0];
     E.lm = lm || null; E.world = world || null;
     if(lm && world){

@@ -567,7 +567,7 @@ function loop(){
   const now = performance.now();
   if(landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime){
     lastVideoTime = video.currentTime; fpsCount++;
-    const res = landmarker.detectForVideo(video, now);
+    let res; try{ res = landmarker.detectForVideo(video, now); }catch(e){ if(window.__toCPU && !window.__cpuTried){ window.__cpuTried = true; window.__toCPU(); } requestAnimationFrame(loop); return; }
     const lm = res.landmarks && res.landmarks[0], world = res.worldLandmarks && res.worldLandmarks[0];
     drawOverlay(lm);
     if(lm && world){
@@ -635,7 +635,7 @@ function loop(){
 // ---------- init ----------
 async function init(){
   try{
-    const stream = await navigator.mediaDevices.getUserMedia({video:{width:640, height:480, frameRate:{ideal:60}}, audio:false});
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:60}}, audio:false});
     video.srcObject = stream; await video.play();
   }catch(e){ document.getElementById('err').textContent = '카메라를 열 수 없습니다. 브라우저 카메라 권한을 확인해 주세요. (' + e.message + ')'; return; }
   stateText.textContent = '손 인식 모델 불러오는 중';
@@ -645,8 +645,11 @@ async function init(){
       baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate },
       runningMode:"VIDEO", numHands:1, minHandDetectionConfidence:0.4, minHandPresenceConfidence:0.3, minTrackingConfidence:0.3
     });
-    try{ landmarker = await HandLandmarker.createFromOptions(fileset, opts("GPU")); }
-    catch(e){ landmarker = await HandLandmarker.createFromOptions(fileset, opts("CPU")); }
+    // iPhone/iPad Safari: the GPU path often loads but fails while detecting, so start on CPU there
+    const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if(!IOS){ try{ landmarker = await HandLandmarker.createFromOptions(fileset, opts("GPU")); }catch(e){ landmarker = null; } }
+    if(!landmarker) landmarker = await HandLandmarker.createFromOptions(fileset, opts("CPU"));
+    window.__toCPU = async () => { landmarker = null; landmarker = await HandLandmarker.createFromOptions(fileset, opts("CPU")); };
     setState('HOLD'); setState('IDLE');
   }catch(e){ document.getElementById('err').textContent = '손 인식 모델을 받지 못했습니다. 인터넷 연결을 확인해 주세요. (' + e.message + ')'; }
 }
